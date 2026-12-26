@@ -30,7 +30,7 @@ apt-get install -yq --no-install-recommends \
     supervisor expect gnupg openssl curl wget unzip ca-certificates \
     default-mysql-client sqlite3 libsqlite3-dev libpq-dev \
     zlib1g-dev msmtp msmtp-mta locales locales-all cron \
-    libfreetype6-dev libjpeg62-turbo-dev libmcrypt-dev libpng-dev \
+    libfreetype6-dev libjpeg62-turbo-dev libmcrypt-dev libpng-dev libwebp-dev \
     libzip-dev libicu-dev libldb-dev libldap2-dev \
     pkg-config liblasso3 libmagickwand-dev libmagickcore-dev imagemagick \
     libcurl4-openssl-dev libonig-dev dialog \
@@ -183,7 +183,7 @@ if [[ ! -f /usr/src/php/ext/standard/config.m4 ]]; then
 fi
 docker-php-ext-configure pgsql --with-pgsql
 docker-php-ext-configure calendar
-docker-php-ext-configure gd --with-freetype --with-jpeg
+docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp
 docker-php-ext-install -j"$(nproc)" \
     bcmath mysqli zip pdo pdo_mysql pdo_sqlite \
     exif intl curl mbstring pgsql pdo_pgsql calendar ldap gd
@@ -197,13 +197,20 @@ fi
 
 log 'Verifying PHP extensions'
 php -r '
-foreach (["mongodb", "imagick"] as $extension) {
+foreach (["mongodb", "imagick", "gd"] as $extension) {
     if (!extension_loaded($extension)) {
         fwrite(STDERR, "$extension failed to load\n");
         exit(1);
     }
     echo "$extension: ", phpversion($extension), "\n";
 }
+if (!(gd_info()["WebP Support"] ?? false) ||
+    !function_exists("imagewebp") ||
+    !function_exists("imagecreatefromwebp")) {
+    fwrite(STDERR, "GD was built without WebP encoding/decoding support\n");
+    exit(1);
+}
+echo "GD WebP: enabled\n";
 echo "PHP: ", PHP_VERSION, "\n";
 echo "ZTS: ", PHP_ZTS ? "enabled\n" : "disabled\n";
 '
